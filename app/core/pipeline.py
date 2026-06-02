@@ -18,6 +18,7 @@ file when to do its job, and collects all the results.
 
 from __future__ import annotations
 
+import json
 import pickle
 from datetime import datetime
 from pathlib import Path
@@ -42,24 +43,71 @@ from app.explainability.explainer import compute_shap_importance, generate_impor
 from app.reporting.report_generator import save_reports
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# In-memory run store (replace with DB in production)
-# ═══════════════════════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════════
+# In-memory run store with file-based persistence
+# ════════════════════════════════════════════════════════════════════════════
 
 _RUNS: dict[str, PipelineRun] = {}
+_RUNS_DIR = settings.OUTPUT_DIR / "runs"
+_RUNS_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _save_run_to_disk(run: PipelineRun) -> None:
+    """Persist run to disk as JSON for crash recovery."""
+    try:
+        run_file = _RUNS_DIR / f"{run.run_id}.json"
+        with open(run_file, "w") as f:
+            json.dump(run.model_dump(mode="json"), f, indent=2, default=str)
+    except Exception as exc:
+        logger.warning("Could not save run to disk", run_id=run.run_id, error=str(exc))
+
+
+def _load_run_from_disk(run_id: str) -> Optional[PipelineRun]:
+    """Load run from disk if it exists."""
+    try:
+        run_file = _RUNS_DIR / f"{run_id}.json"
+        if run_file.exists():
+            with open(run_file, "r") as f:
+                data = json.load(f)
+            return PipelineRun(**data)
+    except Exception as exc:
+        logger.warning("Could not load run from disk", run_id=run_id, error=str(exc))
+    return None
 
 
 def get_run(run_id: str) -> Optional[PipelineRun]:
-    return _RUNS.get(run_id)
+    """Get run from memory, or load from disk if not in memory."""
+    # Try memory first (fast path)
+    if run_id in _RUNS:
+        return _RUNS[run_id]
+    
+    # Try disk (recovery path after restart)
+    run = _load_run_from_disk(run_id)
+    if run:
+        _RUNS[run_id] = run  # Cache in memory for next time
+    return run
 
 
 def list_runs() -> list[PipelineRun]:
-    return list(_RUNS.values())
+    """List all runs from memory + disk."""
+    runs = list(_RUNS.values())
+    
+    # Also load any runs from disk that aren't in memory
+    if _RUNS_DIR.exists():
+        for run_file in _RUNS_DIR.glob("*.json"):
+            run_id = run_file.stem
+            if run_id not in _RUNS:
+                run = _load_run_from_disk(run_id)
+                if run:
+                    runs.append(run)
+                    _RUNS[run_id] = run
+    
+    return runs
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════════
 # Main orchestration function
-# ═══════════════════════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════════
 
 def run_pipeline(
     file_path: Path,
@@ -80,6 +128,7 @@ def run_pipeline(
     run = PipelineRun(run_id=run_id, filename=file_path.name)
     run.file_size_bytes = file_path.stat().st_size
     _RUNS[run_id] = run
+    _save_run_to_disk(run)
 
     try:
         # ── Step 1: Validate & Ingest ─────────────────────────────────────
@@ -176,17 +225,19 @@ def run_pipeline(
         logger.error("Pipeline failed", run_id=run_id, error=str(exc))
 
     _RUNS[run_id] = run
+    _save_run_to_disk(run)
     return run
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════════
 # Helpers
-# ═══════════════════════════════════════════════════════════════════════════════
+# ════════════════════════════════════════════════════════════════════════════
 
 def _update_status(run: PipelineRun, status: PipelineStatus, msg: str) -> None:
     run.status     = status
     run.updated_at = datetime.utcnow()
     _RUNS[run.run_id] = run
+    _save_run_to_disk(run)
     logger.info(msg, run_id=run.run_id, status=status.value)
 
 
