@@ -1,0 +1,17 @@
+# ─────────────────────────────────────────────────────────────
+# AI Pipeline — Frontend Dockerfile
+#
+# Plain English: This builds a tiny Nginx web server that
+# serves the HTML frontend file to your browser.
+# ─────────────────────────────────────────────────────────────
+
+# Nginx is a lightweight web server — perfect for serving HTML
+FROM nginx:alpine
+
+# Copy our HTML file into the folder Nginx serves from
+COPY frontend/index.html /usr/share/nginx/html/index.html
+
+# Expose port 80 (standard HTTP)
+EXPOSE 80
+
+# Nginx starts automatically — nothing extra needed

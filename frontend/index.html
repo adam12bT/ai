@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AI Dataset Intelligence Pipeline</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  :root {
+    --primary: #6366f1; --primary-dark: #4f46e5; --primary-light: #e0e7ff;
+    --success: #22c55e; --warning: #f59e0b; --danger: #ef4444;
+    --bg: #f8fafc; --card: #ffffff; --text: #1e293b; --muted: #64748b;
+    --border: #e2e8f0; --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+         background: var(--bg); color: var(--text); }
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* Header */
+  .header { background: linear-gradient(135deg, var(--primary), #8b5cf6);
+             color: white; padding: 20px 32px; display: flex;
+             align-items: center; gap: 16px; box-shadow: 0 2px 12px rgba(99,102,241,.3); }
+  .header-logo { font-size: 32px; }
+  .header h1 { font-size: 22px; font-weight: 700; }
+  .header p  { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+
+  /* Main layout */
+  .main { max-width: 1000px; margin: 0 auto; padding: 32px 16px;
+          display: flex; flex-direction: column; gap: 24px; width: 100%; }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: var(--radius);
+          box-shadow: 0 1px 4px rgba(0,0,0,.07); padding: 28px; }
+  .card-title { font-size: 16px; font-weight: 700; color: var(--primary);
+                margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+
+  /* Upload zone */
+  .upload-zone { border: 2.5px dashed var(--border); border-radius: var(--radius);
+                 padding: 48px 24px; text-align: center; cursor: pointer;
+                 transition: all .2s; background: var(--bg); }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--primary);
+                                           background: var(--primary-light); }
+  .upload-zone .icon { font-size: 48px; margin-bottom: 12px; }
+  .upload-zone h3 { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+  .upload-zone p  { color: var(--muted); font-size: 14px; }
+  .upload-zone input { display: none; }
+
+  /* Button */
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 22px;
+         border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+         border: none; transition: all .15s; }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-dark); transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-outline { background: white; color: var(--primary); border: 2px solid var(--primary); }
+  .btn-outline:hover { background: var(--primary-light); }
+
+  /* Progress bar */
+  .progress-wrap { background: var(--border); border-radius: 99px;
+                   height: 10px; overflow: hidden; margin: 12px 0; }
+  .progress-bar  { height: 100%; background: linear-gradient(90deg, var(--primary), #8b5cf6);
+                   border-radius: 99px; transition: width .5s ease; }
+  .progress-label { display: flex; justify-content: space-between;
+                    font-size: 13px; color: var(--muted); }
+
+  /* Status steps */
+  .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .step  { display: flex; align-items: center; gap: 6px; font-size: 12px;
+           padding: 5px 12px; border-radius: 99px; font-weight: 500; }
+  .step-done    { background: #dcfce7; color: #16a34a; }
+  .step-active  { background: var(--primary-light); color: var(--primary); }
+  .step-pending { background: var(--border); color: var(--muted); }
+
+  /* Stat grid */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr));
+                gap: 14px; margin-bottom: 20px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 16px; text-align: center; }
+  .stat-value { font-size: 22px; font-weight: 700; }
+  .stat-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  /* Table */
+  .tbl-wrap { overflow-x: auto; border-radius: 8px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: var(--bg); padding: 10px 14px; text-align: left;
+       font-weight: 600; color: var(--muted); white-space: nowrap; }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border: none; }
+  tr:hover td { background: var(--bg); }
+
+  /* Badge */
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 99px;
+           font-size: 11px; font-weight: 700; }
+  .badge-purple  { background: var(--primary-light); color: var(--primary); }
+  .badge-green   { background: #dcfce7; color: #16a34a; }
+  .badge-yellow  { background: #fef9c3; color: #854d0e; }
+  .badge-red     { background: #fee2e2; color: #b91c1c; }
+
+  /* Bar chart for importance */
+  .imp-bar { background: var(--primary-light); border-radius: 4px; height: 14px;
+             overflow: hidden; flex: 1; }
+  .imp-fill { background: var(--primary); height: 100%; border-radius: 4px;
+              transition: width .5s ease; }
+
+  /* Alert */
+  .alert { padding: 14px 16px; border-radius: 8px; font-size: 14px; display: flex;
+           align-items: flex-start; gap: 10px; margin-bottom: 16px; }
+  .alert-error   { background: #fee2e2; color: #b91c1c; }
+  .alert-success { background: #dcfce7; color: #16a34a; }
+  .alert-info    { background: var(--primary-light); color: var(--primary); }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border);
+          margin-bottom: 20px; }
+  .tab  { padding: 10px 18px; cursor: pointer; font-size: 14px; font-weight: 500;
+          color: var(--muted); border-bottom: 2px solid transparent;
+          margin-bottom: -2px; transition: all .15s; border-radius: 8px 8px 0 0; }
+  .tab:hover   { color: var(--primary); background: var(--primary-light); }
+  .tab.active  { color: var(--primary); border-bottom-color: var(--primary);
+                 font-weight: 700; }
+
+  /* Confidence meter */
+  .conf-ring { position: relative; display: inline-flex; align-items: center;
+               justify-content: center; width: 80px; height: 80px; }
+  .conf-ring svg { position: absolute; top: 0; left: 0; }
+  .conf-val { font-size: 18px; font-weight: 700; color: var(--primary); z-index: 1; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const API = "http://localhost:8000";
+
+const STAGES = [
+  { key: "ingesting",   label: "Reading File",     icon: "📂" },
+  { key: "profiling",   label: "Profiling",         icon: "🔍" },
+  { key: "analyzing",   label: "Target Detection",  icon: "🎯" },
+  { key: "cleaning",    label: "Cleaning",           icon: "🧹" },
+  { key: "engineering", label: "Features",           icon: "⚙️" },
+  { key: "modeling",    label: "Training Models",   icon: "🏋️" },
+  { key: "reporting",   label: "Report",             icon: "📄" },
+  { key: "completed",   label: "Done",               icon: "✅" },
+];
+
+const PROGRESS_MAP = {
+  pending:5, ingesting:15, profiling:30, analyzing:45,
+  cleaning:60, engineering:72, modeling:85, reporting:95, completed:100, failed:0
+};
+
+// ── Utility components ────────────────────────────────────────────────────────
+
+function Badge({ text, type = "purple" }) {
+  return <span className={`badge badge-${type}`}>{text}</span>;
+}
+
+function Stat({ value, label, color }) {
+  return (
+    <div className="stat">
+      <div className="stat-value" style={color ? { color } : {}}>{value}</div>
+      <div className="stat-label">{label}</div>
+    </div>
+  );
+}
+
+function Alert({ type, children }) {
+  const icons = { error: "❌", success: "✅", info: "ℹ️" };
+  return (
+    <div className={`alert alert-${type}`}>
+      <span>{icons[type]}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function ConfidenceRing({ pct }) {
+  const r = 34, circ = 2 * Math.PI * r;
+  const dash = circ * (pct / 100);
+  const color = pct >= 80 ? "#22c55e" : pct >= 60 ? "#f59e0b" : "#ef4444";
+  return (
+    <div className="conf-ring">
+      <svg width="80" height="80" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r={r} fill="none" stroke="#e0e7ff" strokeWidth="7"/>
+        <circle cx="40" cy="40" r={r} fill="none" stroke={color} strokeWidth="7"
+          strokeDasharray={`${dash} ${circ}`} strokeLinecap="round"
+          transform="rotate(-90 40 40)"/>
+      </svg>
+      <span className="conf-val" style={{ color }}>{pct}%</span>
+    </div>
+  );
+}
+
+// ── Upload Card ────────────────────────────────────────────────────────────────
+
+function UploadCard({ onUpload, loading }) {
+  const [drag, setDrag] = React.useState(false);
+  const [file, setFile] = React.useState(null);
+  const ref = React.useRef();
+
+  const handleFile = (f) => {
+    const allowed = [".csv", ".xlsx", ".xls", ".json", ".parquet"];
+    const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
+    if (!allowed.includes(ext)) {
+      alert(`Unsupported file type: ${ext}\nAllowed: ${allowed.join(", ")}`);
+      return;
+    }
+    setFile(f);
+  };
+
+  const onDrop = (e) => {
+    e.preventDefault(); setDrag(false);
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  };
+
+  const sizeMB = file ? (file.size / 1e6).toFixed(2) : null;
+
+  return (
+    <div className="card">
+      <div className="card-title">🚀 Upload Your Dataset</div>
+
+      <div className={`upload-zone ${drag ? "drag" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={onDrop}
+        onClick={() => !file && ref.current.click()}
+      >
+        <input ref={ref} type="file"
+          accept=".csv,.xlsx,.xls,.json,.parquet"
+          onChange={(e) => e.target.files[0] && handleFile(e.target.files[0])} />
+
+        {file ? (
+          <div>
+            <div className="icon">📊</div>
+            <h3>{file.name}</h3>
+            <p style={{ color: "var(--success)", marginBottom: 16 }}>{sizeMB} MB — ready to analyse</p>
+            <div style={{ display: "flex", gap: 10, justifyContent: "center" }}>
+              <button className="btn btn-primary" disabled={loading}
+                onClick={(e) => { e.stopPropagation(); onUpload(file); }}>
+                {loading ? "⏳ Starting…" : "⚡ Run AI Pipeline"}
+              </button>
+              <button className="btn btn-outline"
+                onClick={(e) => { e.stopPropagation(); setFile(null); }}>
+                Change File
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="icon">☁️</div>
+            <h3>Drag & drop your dataset here</h3>
+            <p>or <strong style={{ color: "var(--primary)" }}>click to browse</strong></p>
+            <p style={{ marginTop: 8 }}>Supports CSV · Excel · JSON · Parquet · up to {500} MB</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Progress Card ──────────────────────────────────────────────────────────────
+
+function ProgressCard({ run }) {
+  const pct = PROGRESS_MAP[run.status] || 0;
+  const failed = run.status === "failed";
+
+  return (
+    <div className="card">
+      <div className="card-title">📡 Pipeline Progress</div>
+
+      {failed && <Alert type="error">{run.error_message || "Pipeline failed."}</Alert>}
+
+      <div className="progress-label">
+        <span>{run.current_stage}</span>
+        <span>{pct}%</span>
+      </div>
+      <div className="progress-wrap">
+        <div className="progress-bar" style={{ width: `${pct}%`,
+          background: failed ? "var(--danger)" : undefined }}/>
+      </div>
+
+      <div className="steps">
+        {STAGES.map(s => {
+          const stagePct = PROGRESS_MAP[s.key] || 0;
+          const cls = stagePct < pct ? "step-done"
+                    : stagePct === pct ? "step-active"
+                    : "step-pending";
+          return (
+            <div key={s.key} className={`step ${cls}`}>
+              {s.icon} {s.label}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── Results Tabs ───────────────────────────────────────────────────────────────
+
+function ResultsPanel({ result }) {
+  const [tab, setTab] = React.useState("overview");
+  const tabs = [
+    { key: "overview", label: "📊 Overview" },
+    { key: "target",   label: "🎯 Target" },
+    { key: "cleaning", label: "🧹 Cleaning" },
+    { key: "models",   label: "🏋️ Models" },
+    { key: "features", label: "🔬 Features" },
+  ];
+
+  return (
+    <div className="card">
+      <div className="card-title">📋 Analysis Results</div>
+      <div className="tabs">
+        {tabs.map(t => (
+          <div key={t.key} className={`tab ${tab === t.key ? "active" : ""}`}
+            onClick={() => setTab(t.key)}>{t.label}</div>
+        ))}
+      </div>
+      {tab === "overview"  && <OverviewTab  result={result} />}
+      {tab === "target"    && <TargetTab    result={result} />}
+      {tab === "cleaning"  && <CleaningTab  result={result} />}
+      {tab === "models"    && <ModelsTab    result={result} />}
+      {tab === "features"  && <FeaturesTab  result={result} />}
+    </div>
+  );
+}
+
+// ── Overview Tab ──────────────────────────────────────────────────────────────
+
+function OverviewTab({ result }) {
+  const s = result.schema;
+  const q = result.dataset_quality_score || 0;
+  const qColor = q >= 80 ? "var(--success)" : q >= 60 ? "var(--warning)" : "var(--danger)";
+
+  return (
+    <div>
+      <div className="stats-grid">
+        <Stat value={s?.row_count?.toLocaleString() || "—"} label="Total Rows" />
+        <Stat value={s?.column_count || "—"} label="Columns" />
+        <Stat value={`${s?.memory_usage_mb?.toFixed(1) || 0} MB`} label="Memory" />
+        <Stat value={`${q}/100`} label="Quality Score" color={qColor} />
+        <Stat value={`${s?.duplicate_pct?.toFixed(1) || 0}%`} label="Duplicates" />
+      </div>
+
+      {s?.columns && (
+        <>
+          <h3 style={{ marginBottom: 12, fontSize: 14, fontWeight: 700 }}>Column Summary</h3>
+          <div className="tbl-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Column</th><th>Type</th><th>Nulls</th>
+                  <th>Unique Values</th><th>Flags</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(s.columns).map(([col, st]) => (
+                  <tr key={col}>
+                    <td><code style={{background:"var(--primary-light)",padding:"2px 8px",borderRadius:6,fontSize:12}}>{col}</code></td>
+                    <td><Badge text={st.inferred_type} /></td>
+                    <td style={{ color: st.null_pct > 20 ? "var(--danger)" : "var(--success)" }}>
+                      {st.null_pct?.toFixed(1)}%
+                    </td>
+                    <td>{st.unique_count?.toLocaleString()}</td>
+                    <td>
+                      {st.has_outliers && <Badge text="⚠ Outliers" type="yellow" />}
+                      {st.is_id_like && <Badge text="🆔 ID-like" type="red" />}
+                      {st.is_constant && <Badge text="⬛ Constant" type="red" />}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ── Target Tab ────────────────────────────────────────────────────────────────
+
+function TargetTab({ result }) {
+  const t = result.target_detection;
+  if (!t) return <p style={{color:"var(--muted)"}}>No target detection data.</p>;
+
+  const conf = Math.round(t.confidence * 100);
+  const scores = [
+    { label: "Keyword Heuristics", value: t.heuristic_score, desc: "Column name matched known target keywords" },
+    { label: "Statistical Signal",  value: t.statistical_score, desc: "High mutual information with other features" },
+    { label: "Semantic Meaning",    value: t.semantic_score, desc: "AI embedding similarity to target concepts" },
+    { label: "Column Position",     value: t.positional_score, desc: "Target columns are often at the end" },
+  ];
+
+  return (
+    <div>
+      <div style={{ display:"flex", alignItems:"center", gap:24, marginBottom:24,
+                    flexWrap:"wrap" }}>
+        <ConfidenceRing pct={conf} />
+        <div>
+          <div style={{ fontSize:13, color:"var(--muted)", marginBottom:4 }}>Predicted Target</div>
+          <div style={{ fontSize:26, fontWeight:800, color:"var(--primary)" }}>{t.predicted_target}</div>
+          <Badge text={t.problem_type?.replace(/_/g," ")} type="purple" />
+        </div>
+      </div>
+
+      <p style={{ fontSize:14, marginBottom:20, lineHeight:1.7, color:"var(--text)" }}>
+        <strong>Reasoning:</strong> {t.reasoning}
+      </p>
+
+      <h3 style={{ fontSize:14, fontWeight:700, marginBottom:12 }}>Score Breakdown</h3>
+      {scores.map(s => (
+        <div key={s.label} style={{ marginBottom:12 }}>
+          <div style={{ display:"flex", justifyContent:"space-between",
+                        fontSize:13, marginBottom:4 }}>
+            <span>{s.label}</span>
+            <strong>{(s.value * 100).toFixed(0)}%</strong>
+          </div>
+          <div className="imp-bar" style={{ height:10 }}>
+            <div className="imp-fill" style={{ width:`${s.value * 100}%` }} />
+          </div>
+          <div style={{ fontSize:11, color:"var(--muted)", marginTop:2 }}>{s.desc}</div>
+        </div>
+      ))}
+
+      {t.alternative_targets?.length > 0 && (
+        <div style={{ marginTop:16 }}>
+          <strong style={{ fontSize:13 }}>Alternative candidates: </strong>
+          {t.alternative_targets.map(a => (
+            <Badge key={a} text={a} type="purple" />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Cleaning Tab ───────────────────────────────────────────────────────────────
+
+function CleaningTab({ result }) {
+  const c = result.cleaning_report;
+  if (!c) return <p style={{color:"var(--muted)"}}>No cleaning data.</p>;
+
+  return (
+    <div>
+      <div className="stats-grid">
+        <Stat value={c.duplicates_removed?.toLocaleString()} label="Duplicates Removed" />
+        <Stat value={c.nulls_imputed?.toLocaleString()} label="Nulls Filled" />
+        <Stat value={c.outliers_handled?.toLocaleString()} label="Outliers Clipped" />
+        <Stat value={(c.rows_before - c.rows_after)?.toLocaleString()} label="Rows Removed" />
+      </div>
+
+      <h3 style={{ fontSize:14, fontWeight:700, margin:"16px 0 10px" }}>Operations Log</h3>
+      <div className="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Operation</th><th>Column</th><th>Details</th></tr>
+          </thead>
+          <tbody>
+            {c.operations?.map((op, i) => (
+              <tr key={i}>
+                <td><code style={{fontSize:11}}>{op.operation}</code></td>
+                <td>{op.column || <span style={{color:"var(--muted)"}}>—</span>}</td>
+                <td style={{fontSize:12,color:"var(--muted)"}}>{op.details}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Models Tab ────────────────────────────────────────────────────────────────
+
+function ModelsTab({ result }) {
+  const m = result.model_result;
+  if (!m) return <p style={{color:"var(--muted)"}}>No model data.</p>;
+
+  return (
+    <div>
+      <Alert type="success">
+        Best model: <strong>{m.best_model}</strong> with score <strong>{m.best_score?.toFixed(4)}</strong>
+      </Alert>
+
+      <div className="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th><th>Accuracy</th><th>F1</th>
+              <th>ROC-AUC / R²</th><th>CV Score</th><th>Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.models?.map((mod) => (
+              <tr key={mod.model_name}
+                style={mod.model_name === m.best_model
+                  ? { background:"#f0fdf4", fontWeight:700 } : {}}>
+                <td>
+                  {mod.model_name === m.best_model && "🏆 "}
+                  {mod.model_name}
+                </td>
+                <td>{mod.accuracy?.toFixed(4) || "—"}</td>
+                <td>{mod.f1?.toFixed(4) || "—"}</td>
+                <td>{(mod.roc_auc || mod.r2)?.toFixed(4) || "—"}</td>
+                <td>{mod.cv_score_mean?.toFixed(4)} ± {mod.cv_score_std?.toFixed(4)}</td>
+                <td>{mod.training_time_seconds?.toFixed(1)}s</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Features Tab ───────────────────────────────────────────────────────────────
+
+function FeaturesTab({ result }) {
+  const f = result.feature_report;
+  if (!f) return <p style={{color:"var(--muted)"}}>No feature data.</p>;
+
+  const selected = f.features?.filter(ft => ft.selected) || [];
+
+  return (
+    <div>
+      <div className="stats-grid">
+        <Stat value={f.original_feature_count} label="Original Features" />
+        <Stat value={f.engineered_feature_count} label="After Engineering" />
+        <Stat value={f.selected_feature_count} label="Final Selected" />
+      </div>
+
+      <h3 style={{ fontSize:14, fontWeight:700, margin:"16px 0 10px" }}>
+        Selected Features ({selected.length})
+      </h3>
+      <div className="tbl-wrap">
+        <table>
+          <thead>
+            <tr><th>Feature</th><th>Transformation</th><th>Source Column(s)</th></tr>
+          </thead>
+          <tbody>
+            {selected.slice(0, 30).map((ft, i) => (
+              <tr key={i}>
+                <td><code style={{fontSize:11}}>{ft.name}</code></td>
+                <td><Badge text={ft.transformation} type="purple" /></td>
+                <td style={{fontSize:12,color:"var(--muted)"}}>{ft.source_columns?.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+// ── Actions Bar (downloads) ────────────────────────────────────────────────────
+
+function ActionsBar({ runId }) {
+  return (
+    <div className="card" style={{ display:"flex", gap:12, flexWrap:"wrap",
+                                    alignItems:"center" }}>
+      <span style={{ fontWeight:700, marginRight:8 }}>📥 Downloads:</span>
+      <a href={`${API}/report/${runId}`} target="_blank" rel="noreferrer">
+        <button className="btn btn-primary">📄 HTML Report</button>
+      </a>
+      <a href={`${API}/report/${runId}/json`} target="_blank" rel="noreferrer">
+        <button className="btn btn-outline">{ }{} JSON Report</button>
+      </a>
+      <a href={`${API}/download/${runId}/cleaned`} target="_blank" rel="noreferrer">
+        <button className="btn btn-outline">🧹 Cleaned CSV</button>
+      </a>
+    </div>
+  );
+}
+
+// ── Main App ───────────────────────────────────────────────────────────────────
+
+function App() {
+  const [runId,   setRunId]   = React.useState(null);
+  const [run,     setRun]     = React.useState(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error,   setError]   = React.useState(null);
+  const timerRef = React.useRef(null);
+
+  const upload = async (file) => {
+    setLoading(true);
+    setError(null);
+    setRun(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch(`${API}/upload`, { method: "POST", body: form });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.detail || "Upload failed");
+      }
+      const data = await res.json();
+      setRunId(data.run_id);
+      startPolling(data.run_id);
+    } catch (e) {
+      setError(e.message);
+      setLoading(false);
+    }
+  };
+
+  const startPolling = (id) => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(async () => {
+      try {
+        const res  = await fetch(`${API}/status/${id}`);
+        const data = await res.json();
+        setRun(data);
+        if (data.status === "completed" || data.status === "failed") {
+          clearInterval(timerRef.current);
+          setLoading(false);
+        }
+      } catch (e) {
+        clearInterval(timerRef.current);
+        setError("Lost connection to pipeline server.");
+        setLoading(false);
+      }
+    }, 2000);
+  };
+
+  React.useEffect(() => () => clearInterval(timerRef.current), []);
+
+  const done    = run?.status === "completed";
+  const running = run && !done && run.status !== "failed";
+
+  return (
+    <div className="app">
+      <header className="header">
+        <div className="header-logo">🤖</div>
+        <div>
+          <h1>AI Dataset Intelligence Pipeline</h1>
+          <p>Upload any dataset · Auto-clean · Auto-detect target · Train models · Get a report</p>
+        </div>
+      </header>
+
+      <main className="main">
+        {error && <Alert type="error">{error}</Alert>}
+
+        {!run && <UploadCard onUpload={upload} loading={loading} />}
+
+        {run && <ProgressCard run={run} />}
+
+        {done && run.result && (
+          <>
+            <ActionsBar runId={run.run_id} />
+            <ResultsPanel result={run.result} />
+          </>
+        )}
+
+        {!run && (
+          <div className="card" style={{ textAlign:"center", color:"var(--muted)" }}>
+            <div style={{ fontSize:48, marginBottom:12 }}>💡</div>
+            <h3 style={{ marginBottom:8 }}>How it works</h3>
+            <p style={{ maxWidth:520, margin:"0 auto", lineHeight:1.8, fontSize:14 }}>
+              Upload any CSV, Excel, JSON, or Parquet file. The AI will automatically
+              understand your data, clean it, figure out what you're trying to predict,
+              engineer the right features, train multiple ML models, and generate a
+              full report — all without you needing to know any machine learning.
+            </p>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

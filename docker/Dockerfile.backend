@@ -1,0 +1,49 @@
+# ─────────────────────────────────────────────────────────────
+# AI Pipeline — Backend Dockerfile
+#
+# What this file does (plain English):
+#   It builds a container (a self-contained mini computer) that
+#   runs the Python FastAPI server. Docker makes sure every
+#   machine that runs this gets the exact same environment.
+# ─────────────────────────────────────────────────────────────
+
+# Start from an official Python 3.12 image (slim = smaller size)
+FROM python:3.12-slim
+
+# Set working directory inside the container
+WORKDIR /app
+
+# Install system dependencies needed by some Python libraries
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc \
+    libmagic1 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy only requirements first (Docker caches this layer —
+# so rebuilds are much faster if only code changed, not deps)
+COPY requirements.txt .
+
+# Install all Python dependencies
+RUN pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r requirements.txt
+
+# Copy the rest of the application code
+COPY app/ ./app/
+
+# Create directories the app needs at runtime
+RUN mkdir -p /tmp/ai_pipeline/uploads \
+             /tmp/ai_pipeline/outputs \
+             /tmp/ai_pipeline/embeddings \
+             /tmp/ai_pipeline/logs
+
+# Expose port 8000 so Docker can route traffic to it
+EXPOSE 8000
+
+# Health check: Docker will ping /health every 30s to make sure
+# the server is still alive
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+  CMD python -c "import httpx; httpx.get('http://localhost:8000/health').raise_for_status()"
+
+# Command to run when the container starts
+CMD ["uvicorn", "app.api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]

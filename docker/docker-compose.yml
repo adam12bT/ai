@@ -1,0 +1,93 @@
+# ─────────────────────────────────────────────────────────────
+# Docker Compose — AI Pipeline
+#
+# Plain English: This file starts ALL the services you need
+# with a single command: docker compose up
+#
+# Services started:
+#   - backend   : the Python FastAPI server (port 8000)
+#   - frontend  : the HTML UI served by Nginx (port 3000)
+#   - postgres  : the database (port 5432)
+#   - redis     : the cache (port 6379)
+#   - mlflow    : ML experiment tracker UI (port 5001)
+# ─────────────────────────────────────────────────────────────
+
+version: "3.9"
+
+services:
+
+  # ── Python FastAPI Backend ──────────────────────────────────
+  backend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.backend
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=development
+      - DATABASE_URL=postgresql+asyncpg://pipeline:pipeline@postgres:5432/ai_pipeline
+      - REDIS_URL=redis://redis:6379/0
+      - MLFLOW_TRACKING_URI=http://mlflow:5001
+    volumes:
+      # Mount outputs folder so downloaded reports persist locally
+      - pipeline_outputs:/tmp/ai_pipeline
+    depends_on:
+      - postgres
+      - redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health').raise_for_status()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── HTML Frontend (Nginx) ───────────────────────────────────
+  frontend:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # ── PostgreSQL Database ─────────────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pipeline
+      POSTGRES_PASSWORD: pipeline
+      POSTGRES_DB: ai_pipeline
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+
+  # ── Redis Cache ─────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
+
+  # ── MLflow Experiment Tracker ───────────────────────────────
+  mlflow:
+    image: python:3.12-slim
+    command: >
+      bash -c "pip install -q mlflow &&
+               mlflow server --host 0.0.0.0 --port 5001
+               --backend-store-uri sqlite:///mlflow.db
+               --default-artifact-root /mlflow/artifacts"
+    ports:
+      - "5001:5001"
+    volumes:
+      - mlflow_data:/mlflow
+    restart: unless-stopped
+
+# ── Named volumes (persistent storage) ─────────────────────────
+volumes:
+  postgres_data:
+  mlflow_data:
+  pipeline_outputs:
